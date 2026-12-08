@@ -71,22 +71,27 @@ describe('TypecastClient', () => {
       );
     });
 
-    it('returns mp3 format when content-type header says audio/mp3', async () => {
-      mockFetch.mockResolvedValue({
-        ok: true,
-        status: 200,
-        headers: new Headers({
-          'x-audio-duration': '2.0',
-          'content-type': 'audio/mp3',
-        }),
-        arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
-      });
+    it.each(['audio/mp3', 'audio/mpeg', 'Audio/MPEG; charset=binary'])(
+      'returns mp3 format for %s',
+      async (contentType) => {
+        const audioData = new ArrayBuffer(3);
+        new Uint8Array(audioData).set([0x49, 0x44, 0x33]);
+        mockFetch.mockResolvedValue(
+          new Response(audioData, {
+            headers: { 'content-type': contentType, 'x-audio-duration': '2' },
+          }),
+        );
 
-      const response = await client.textToSpeech(baseRequest);
+        const response = await client.textToSpeech({
+          ...baseRequest,
+          output: { ...baseRequest.output, audio_format: 'mp3' },
+        });
 
-      expect(response.format).toBe('mp3');
-      expect(response.duration).toBe(2.0);
-    });
+        expect(response.format).toBe('mp3');
+        expect(response.duration).toBe(2);
+        expect(new Uint8Array(response.audioData)).toEqual(new Uint8Array(audioData));
+      },
+    );
 
     it('falls back to wav and duration 0 when headers are missing', async () => {
       mockFetch.mockResolvedValue({
