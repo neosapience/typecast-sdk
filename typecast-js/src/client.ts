@@ -163,9 +163,12 @@ export class TypecastClient {
       throw TypecastAPIError.fromResponse(response.status, response.statusText, errorData);
     }
 
-    const contentType = response.headers.get('content-type') || 'audio/wav';
-    const formatFromHeader = contentType.split('/')[1] || 'wav';
-    const format: 'wav' | 'mp3' = formatFromHeader === 'mp3' ? 'mp3' : 'wav';
+    const contentType = (response.headers.get('content-type') ?? '')
+      .split(';', 1)[0]
+      .trim()
+      .toLowerCase();
+    const format: 'wav' | 'mp3' =
+      contentType === 'audio/mpeg' || contentType === 'audio/mp3' ? 'mp3' : 'wav';
 
     const durationHeader = response.headers.get('x-audio-duration');
     const duration = durationHeader ? Number(durationHeader) : 0;
