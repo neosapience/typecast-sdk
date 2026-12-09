@@ -137,6 +137,10 @@ function formatVttTime(seconds: number): string {
   return formatSrtTime(seconds).replace(',', '.');
 }
 
+function escapeVttCueText(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 export class WithTimestampsResult implements TTSWithTimestampsResponse {
   audio: string;
   audio_format: 'wav' | 'mp3';
@@ -193,7 +197,7 @@ export class WithTimestampsResult implements TTSWithTimestampsResponse {
     const lines: string[] = ['WEBVTT', ''];
     for (const cue of cues) {
       lines.push(`${formatVttTime(cue.start)} --> ${formatVttTime(cue.end)}`);
-      lines.push(cue.text);
+      lines.push(escapeVttCueText(cue.text));
       lines.push('');
     }
     return lines.join('\n') + '\n';
