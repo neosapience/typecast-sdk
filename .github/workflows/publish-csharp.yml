@@ -64,7 +64,7 @@ jobs:
           [[ "$ORIGINAL_RUN_ID" =~ ^[0-9]+$ ]]
           run="repos/$GITHUB_REPOSITORY/actions/runs/$ORIGINAL_RUN_ID"
           [[ "$(gh api "$run" --jq '.path == ".github/workflows/publish-csharp.yml" and .head_branch == "main" and .event == "workflow_dispatch" and .status == "completed"')" == true ]]
-          [[ "$(gh api "$run/jobs" --jq '[.jobs[] | select(.name == "build" and .conclusion == "success")] | length')" == 1 ]]
+          [[ "$(gh api --paginate "$run/jobs?filter=all&per_page=100" --jq '[.jobs[] | select(.name == "build" and .conclusion == "success")] | length' | awk '{n += $1} END {print n+0}')" -ge 1 ]]
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         if: ${{ inputs.symbols_only }}
         with:
