@@ -27,6 +27,27 @@ describe('WithTimestampsResult — SRT/VTT byte-equivalence', () => {
     },
   );
 
+  it('keeps ordinary punctuation literal in WebVTT cue text', () => {
+    const text = 'AT&T 1 < 2 > 1 --> done';
+    const words = text.split(' ');
+    const result = new WithTimestampsResult({
+      audio: 'UklGRgAAAA==',
+      audio_format: 'wav',
+      audio_duration: 1,
+      words: words.map((word, i) => ({
+        text: word,
+        start: i / words.length,
+        end: (i + 1) / words.length,
+      })),
+      characters: null,
+    });
+
+    expect(result.toVtt()).toBe(
+      'WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nAT&amp;T 1 &lt; 2 &gt; 1 --&gt; done\n\n',
+    );
+    expect(result.toSrt()).toContain(text);
+  });
+
   it('audioBytes decodes base64', () => {
     const result = new WithTimestampsResult(load('both'));
     expect(result.audioBytes).toBeInstanceOf(Uint8Array);
