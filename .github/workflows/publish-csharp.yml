@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && !inputs.symbols_only
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -42,7 +42,9 @@ jobs:
           if-no-files-found: error
   publish:
     needs: build
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (inputs.symbols_only || needs.build.result == 'success') }}
     runs-on: ubuntu-latest
+    environment: nuget-release
     permissions:
       actions: read
       contents: read
@@ -57,7 +59,12 @@ jobs:
         if: ${{ inputs.symbols_only }}
         env:
           ORIGINAL_RUN_ID: ${{ inputs.original_run_id }}
-        run: '[[ "$ORIGINAL_RUN_ID" =~ ^[0-9]+$ ]]'
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$ORIGINAL_RUN_ID" =~ ^[0-9]+$ ]]
+          run="repos/$GITHUB_REPOSITORY/actions/runs/$ORIGINAL_RUN_ID"
+          [[ "$(gh api "$run" --jq '.path == ".github/workflows/publish-csharp.yml" and .head_branch == "main" and .event == "workflow_dispatch" and .status == "completed"')" == true ]]
+          [[ "$(gh api "$run/jobs" --jq '[.jobs[] | select(.name == "build" and .conclusion == "success")] | length')" == 1 ]]
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         if: ${{ inputs.symbols_only }}
         with:
@@ -65,6 +72,27 @@ jobs:
           path: artifacts
           github-token: ${{ github.token }}
           run-id: ${{ inputs.original_run_id }}
+      - name: Verify original package matches NuGet
+        if: ${{ inputs.symbols_only }}
+        run: |
+          python3 - <<'PY'
+          import glob
+          import io
+          import urllib.request
+          import xml.etree.ElementTree as ET
+          import zipfile
+
+          paths = glob.glob('artifacts/typecast-csharp.*.nupkg')
+          assert len(paths) == 1
+          with zipfile.ZipFile(paths[0]) as original:
+              nuspec = next(name for name in original.namelist() if name.endswith('.nuspec'))
+              root = ET.fromstring(original.read(nuspec))
+              version = next(node.text for node in root.iter() if node.tag.endswith('}version'))
+              url = f'https://api.nuget.org/v3-flatcontainer/typecast-csharp/{version}/typecast-csharp.{version}.nupkg'
+              with zipfile.ZipFile(io.BytesIO(urllib.request.urlopen(url).read())) as published:
+                  libs = [name for name in original.namelist() if name.startswith('lib/') and name.endswith('.dll')]
+                  assert libs and all(original.read(name) == published.read(name) for name in libs)
+          PY
       - name: Log in to NuGet
         id: login
         uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1
