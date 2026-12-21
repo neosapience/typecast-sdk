@@ -30,7 +30,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     
     // Environment Variables
-    implementation("io.github.cdimascio:dotenv-kotlin:6.5.1")
+    implementation("io.github.cdimascio:dotenv-kotlin:6.6.0")
     
     // Coroutines (optional, for async support)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
